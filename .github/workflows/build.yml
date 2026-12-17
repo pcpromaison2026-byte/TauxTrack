@@ -25,7 +25,7 @@ jobs:
           pip install buildozer cython==0.29.37
 
       - name: Download Android SDK (first pass, may fail)
-        run: buildozer -v android debug || true
+        run: buildozer -v android debug > first.log 2>&1 || true
 
       - name: Install stable build-tools
         run: |
@@ -34,7 +34,25 @@ jobs:
           ls $SDK/build-tools
 
       - name: Build APK
-        run: buildozer -v android debug
+        run: |
+          set +e
+          buildozer -v android debug > build.log 2>&1
+          code=$?
+          echo "exit code: $code"
+          echo "=== ERREURS PROBABLES ==="
+          grep -nE "error:|Error [0-9]+|\*\*\*|Traceback|ModuleNotFoundError|No such file|FAILED|Exception" build.log | grep -v "checking" | tail -60
+          echo "=== DERNIERES LIGNES ==="
+          grep -v "^# " build.log | tail -60
+          exit $code
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build.log
+            first.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
